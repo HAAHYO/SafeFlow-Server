@@ -9,6 +9,7 @@ import com.safeflow.domain.crm.dto.response.HighRiskReason
 import com.safeflow.domain.crm.dto.response.PendingCareActionResponse
 import com.safeflow.domain.customer.entity.Customer
 import com.safeflow.domain.customer.repository.CustomerRepository
+import com.safeflow.domain.customer.service.ChurnReason
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.json.JsonMapper
@@ -35,7 +36,7 @@ class CrmService(
                 HighRiskCustomerResponse.from(
                     customer,
                     riskReasonsOf(customer),
-                    jsonMapper.readValue<List<ChurnReasonResponse>>(customer.churnReasons),
+                    jsonMapper.readValue<List<ChurnReason>>(customer.churnReasons).map(ChurnReasonResponse::from),
                     pendingByCustomer[customer.id].orEmpty().map(PendingCareActionResponse::from),
                 )
             },
