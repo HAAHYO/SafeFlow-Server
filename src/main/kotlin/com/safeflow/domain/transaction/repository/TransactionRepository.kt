@@ -1,6 +1,7 @@
 package com.safeflow.domain.transaction.repository
 
 import com.safeflow.domain.transaction.entity.Transaction
+import com.safeflow.global.entity.LockTimeouts
 import jakarta.persistence.LockModeType
 import jakarta.persistence.QueryHint
 import org.springframework.data.jpa.repository.JpaRepository
@@ -27,7 +28,7 @@ interface TransactionRepository : JpaRepository<Transaction, Long> {
     ): RecentFdsCounts
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @QueryHints(QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+    @QueryHints(QueryHint(name = LockTimeouts.HINT, value = LockTimeouts.MILLIS))
     @Query("select t from Transaction t where t.id = :id")
     fun findByIdForUpdate(id: Long): Transaction?
 }
