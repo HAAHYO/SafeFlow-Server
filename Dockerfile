@@ -7,12 +7,27 @@ COPY gradle gradle
 RUN ./gradlew dependencies --no-daemon -q > /dev/null
 COPY src/main src/main
 RUN ./gradlew bootJar --no-daemon --console=plain
+# CDS 아카이브는 펼친 jar(app.jar + lib/)에서만 만들 수 있다
+RUN java -Djarmode=tools -jar build/libs/app.jar extract --destination /extracted
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
-COPY --from=build /src/build/libs/app.jar app.jar
+COPY --from=build /extracted/ ./
+# 0.1 CPU 에서 기동이 수 분 걸려 콜드 스타트를 줄이려고 CDS 아카이브를 미리 만든다(실행과 같은 JRE·옵션·클래스패스여야 쓰인다).
+# 빌드 중에는 DB 가 없으므로 이 학습 실행에서만 DB 에 닿는 초기화를 끄고, 컨텍스트가 뜨면 바로 종료한다(spring.context.exit).
+# JWT 키는 학습 실행용 임의 값이며 명령행 인자라 이미지에 남지 않는다
+RUN java -XX:ArchiveClassesAtExit=/app/app.jsa -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Dspring.context.exit=onRefresh -jar /app/app.jar \
+      --spring.profiles.active=prod \
+      --spring.flyway.enabled=false \
+      --spring.jpa.hibernate.ddl-auto=none \
+      --spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false \
+      --spring.jpa.database-platform=org.hibernate.dialect.MySQLDialect \
+      --fds.jwt.secret="$(head -c 32 /dev/urandom | base64)" \
+      --logging.level.root=warn \
+    && test -s /app/app.jsa
 USER app
 EXPOSE 8080
-# Render free 인스턴스(512 MB, 0.1 CPU)에 맞춘다: 힙을 컨테이너 메모리의 60% 로, GC 스레드를 하나로
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-XX:+UseSerialGC", "-jar", "/app/app.jar"]
+# Render free 인스턴스(512 MB, 0.1 CPU)에 맞춘다: 힙을 컨테이너 메모리의 60% 로, GC 스레드를 하나로.
+# 아카이브가 맞지 않으면 JVM 은 경고만 남기고 CDS 없이 뜬다
+ENTRYPOINT ["java", "-XX:SharedArchiveFile=/app/app.jsa", "-XX:MaxRAMPercentage=60", "-XX:+UseSerialGC", "-jar", "/app/app.jar"]
