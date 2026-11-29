@@ -16,8 +16,9 @@ RUN addgroup -S app && adduser -S app -G app
 COPY --from=build /extracted/ ./
 # 0.1 CPU 에서 기동이 수 분 걸려 콜드 스타트를 줄이려고 CDS 아카이브를 미리 만든다(실행과 같은 JRE·옵션·클래스패스여야 쓰인다).
 # 빌드 중에는 DB 가 없으므로 이 학습 실행에서만 DB 에 닿는 초기화를 끄고, 컨텍스트가 뜨면 바로 종료한다(spring.context.exit).
+# 힙은 런타임(512 MB 의 60%)과 같게 고정한다. 빌드 호스트 메모리를 따르면 큰 호스트에서 compressed oops 가 꺼진 아카이브가 만들어져 런타임이 조용히 버린다.
 # JWT 키는 학습 실행용 임의 값이며 명령행 인자라 이미지에 남지 않는다
-RUN java -XX:ArchiveClassesAtExit=/app/app.jsa -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Dspring.context.exit=onRefresh -jar /app/app.jar \
+RUN java -XX:ArchiveClassesAtExit=/app/app.jsa -Xmx307m -XX:+UseSerialGC -Dspring.context.exit=onRefresh -jar /app/app.jar \
       --spring.profiles.active=prod \
       --spring.flyway.enabled=false \
       --spring.jpa.hibernate.ddl-auto=none \
