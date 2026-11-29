@@ -63,6 +63,8 @@ jobs:
           # 첫 관리자 생성 경로도 운영과 같은 TiDB 위에서 돌린다. 비밀번호는 실행마다 새로 만들고 로그에서 가린다
           admin_pw="$(openssl rand -hex 16)"
           echo "::add-mask::$admin_pw"
+          # 다음 측정 단계가 같은 관리자로 로그인한다(마스킹된 값은 step output 으로 넘어가지 않아 파일로 넘긴다)
+          printf '%s' "$admin_pw" > "$RUNNER_TEMP/admin_pw"
           started_at="$(date +%s)"
           docker run -d --name smoke --network host \
             --memory 512m --memory-swap 512m --cpus 0.1 \
@@ -98,3 +100,34 @@ jobs:
           echo "SMOKE FAILED (health=$up) — 컨테이너 로그:"
           docker logs smoke
           exit 1
+
+      # 같은 0.1 CPU 에서 쓰기·목록 API 의 응답 시간과 요청 하나가 TiDB 에 보낸 문장 수를 남긴다(성능 변화 비교용).
+      # 시뮬레이션은 운영과 같은 TiDB 위에서 비관적 락·이탈 재계산·케어 조치 생성까지 거치므로 201 이 아니면 실패다
+      - name: Measure API on TiDB
+        run: |
+          base=http://127.0.0.1:18081
+          admin_pw="$(cat "$RUNNER_TEMP/admin_pw")"
+          echo "::add-mask::$admin_pw"
+          db() { mysql -h127.0.0.1 -P4000 -uroot fds_bank -N -e "$1"; }
+          # 문장 종류별 누적 실행 수(예: Select 12)
+          stmts() { curl -sf http://127.0.0.1:10080/metrics | awk -F'[{}" ]+' '/^tidb_executor_statement_total\{/ { for (i = 2; i < NF; i++) if ($i == "type=") t = $(i + 1); c[t] += $NF } END { for (t in c) printf "%s %d\n", t, c[t] }' | sort; }
+          measure() {
+            local name=$1 before after elapsed
+            shift
+            before="$(stmts)"
+            elapsed="$(curl -sf -o /dev/null -w '%{time_total}' --max-time 60 "$@")"
+            after="$(stmts)"
+            echo "MEASURE $name: ${elapsed}s, TiDB 문장 $(join -a2 -e0 -o 0,1.2,2.2 <(echo "$before") <(echo "$after") | awk '{ d = $3 - $2; if (d > 0) { s += d; printf "%s=%d ", $1, d } } END { printf "합계=%d", s }')"
+          }
+          db "INSERT INTO customer (created_at, updated_at, account_number, app_login_freq, avg_tx_amount, balance, churn_score, grade, is_false_positive_victim, name) VALUES (NOW(6), NOW(6), '110-900-000001', 10, 100000.00, 100000000.00, 0.1000, 'GENERAL', 0, 'measure')"
+          customer_id="$(db "SELECT id FROM customer WHERE account_number = '110-900-000001'")"
+          token="$(curl -sf --max-time 60 -X POST "$base/api/auth/login" -H 'Content-Type: application/json' \
+            -d "{\"username\":\"smoke_admin\",\"password\":\"$admin_pw\"}" | jq -er .accessToken)"
+          body="{\"customerId\":$customer_id,\"amount\":900000,\"isOverseas\":true,\"deviceChanged\":true}"
+          # 처음 몇 번은 JIT 전이라 느리므로 같은 요청을 여러 번 재고 모두 남긴다
+          for i in 1 2 3; do
+            measure "simulate#$i" -X POST "$base/api/transactions/simulate" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "$body"
+          done
+          for i in 1 2 3; do
+            measure "transactions#$i" "$base/api/transactions" -H "Authorization: Bearer $token"
+          done
