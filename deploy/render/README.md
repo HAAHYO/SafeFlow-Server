@@ -16,7 +16,7 @@ main 머지 → GitHub Actions(CI check, CD image) 모두 성공 → Render 가 
 | 항목 | 내용 |
 |------|------|
 | Render 인스턴스 | 0.1 CPU / 512 MB. 월 750 시간 (서비스 하나를 계속 켜 둬도 남는다) |
-| 잠들기 | 15분 동안 요청이 없으면 잠든다. 다음 요청이 깨우며, 앱이 다시 뜰 때까지 약 3~4분 걸린다 (CD 스모크의 0.1 CPU·512 MB·스왑 없음 실측 약 4분). 프론트는 첫 API 호출의 타임아웃을 넉넉히 두거나 "서버를 깨우는 중" 안내를 보여 준다 |
+| 잠들기 | 15분 동안 요청이 없으면 잠든다. 다음 요청이 깨우며, 앱이 다시 뜰 때까지 약 1.5~2.5분 걸린다 (CD 스모크의 0.1 CPU·512 MB·스왑 없음 실측: 기동 80~119초, 첫 로그인까지 97~142초 — 이미지의 CDS 아카이브 덕분. 적용 전에는 기동 191~223초). `keepalive` 워크플로가 10분마다 깨워 두므로(아래 5) 평소에는 잠들지 않는다. 프론트는 첫 API 호출의 타임아웃을 넉넉히 두거나 "서버를 깨우는 중" 안내를 보여 준다 |
 | 재시작 | Render 가 언제든 재시작할 수 있다. 디스크는 휘발성이다 (상태는 DB 에만 둔다) |
 | 롤백 | 직전 배포 2개까지만 |
 | TiDB 무료 한도 | 인스턴스당 저장 5 GiB, 월 50M Request Unit. 넘으면 그 달 남은 기간 동안 느려지거나 접속이 거부된다 — 카드가 없으면 과금되지 않는다 |
@@ -72,7 +72,7 @@ FDS_ADMIN_PASSWORD=<12자 이상 비밀번호>
 ## 4. 첫 배포와 확인
 
 1. 서비스 **Events** 에서 배포가 **Deploy live** 인지 확인한다.
-2. `curl https://<주소>/actuator/health` → `{"status":"UP"}` (잠들어 있었다면 첫 응답까지 약 3~4분 걸린다)
+2. `curl https://<주소>/actuator/health` → `{"status":"UP"}` (잠들어 있었다면 첫 응답까지 약 1.5~2.5분 걸린다)
 3. 프론트 주소에서 CORS 가 열렸는지 preflight 로 확인한다. 응답이 `200` 이고 `access-control-allow-origin: https://<프론트>.vercel.app` 헤더가 있어야 한다:
    ```
    curl -si -X OPTIONS https://<주소>/api/transactions \
@@ -89,6 +89,19 @@ FDS_ADMIN_PASSWORD=<12자 이상 비밀번호>
    unset ADMIN_PW
    ```
    비밀번호에 `"` 나 `\` 가 있으면 이 JSON 이 깨져 계정이 있어도 `400` 이 나온다. 그때는 `jq -n --arg u <아이디> --arg p "$ADMIN_PW" '{username:$u,password:$p}'` 로 본문을 만들어 `-d @-` 로 넘긴다.
+
+## 5. 잠들지 않게 하기 (keepalive)
+
+`.github/workflows/keepalive.yml` 이 10분마다 `<주소>/actuator/health` 를 부른다. 주소는 저장소 변수로 준다(비밀값이 아니라 Variables):
+
+1. GitHub 저장소 **Settings → Secrets and variables → Actions → Variables → New repository variable**
+2. 이름 `RENDER_URL`, 값 `https://<주소>` (끝의 `/` 는 있어도 된다)
+3. **Actions → Keepalive → Run workflow** 로 한 번 실행해 성공(헬스체크 `UP`)하는지 확인한다
+
+- 변수가 없으면 워크플로는 아무것도 하지 않고 성공한다.
+- 예약 실행은 기본 브랜치의 워크플로 파일로 돈다. GitHub 는 공개 저장소에 60일 동안 활동이 없으면 예약 워크플로를 끈다 — 그때는 Actions 에서 다시 켠다.
+- cron 은 수 분~수십 분 늦을 수 있어 가끔은 잠들 수 있다.
+- Render free 인스턴스 시간(월 750시간)을 계속 쓴다. 같은 워크스페이스에 다른 free 서비스가 있으면 함께 나눠 쓴다.
 
 ## 문제가 생겼을 때
 
