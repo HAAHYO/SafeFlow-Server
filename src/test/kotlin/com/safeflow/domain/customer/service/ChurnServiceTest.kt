@@ -4,8 +4,8 @@ import com.safeflow.domain.customer.entity.Customer
 import com.safeflow.domain.customer.entity.CustomerGrade
 import com.safeflow.domain.customer.repository.CustomerRepository
 import com.safeflow.domain.transaction.entity.FdsStatus
-import com.safeflow.domain.transaction.entity.Transaction
 import com.safeflow.domain.transaction.repository.TransactionRepository
+import com.safeflow.support.TestFixtures
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
@@ -60,32 +60,18 @@ class ChurnServiceTest(
     }
 
     private fun customer() =
-        Customer(
-            name = "테스트",
+        TestFixtures.customer(
             accountNumber = "110-000-000001",
-            balance = BigDecimal("1000000.00"),
             grade = CustomerGrade.GOLD,
-            avgTxAmount = BigDecimal("50000.00"),
             appLoginFreq = 8,
-            churnScore = BigDecimal("0.1000"),
             isFalsePositiveVictim = true,
-            cardUsageChangeRate = BigDecimal("-0.4000"),
-            loginFreqChangeRate = BigDecimal("-0.2000"),
+            cardUsageChangeRate = "-0.4000",
+            loginFreqChangeRate = "-0.2000",
         )
 
     private fun transaction(
         customer: Customer,
         status: FdsStatus,
         isActualFraud: Boolean? = null,
-    ) = Transaction(
-        customer = customer,
-        amount = BigDecimal("100000.00"),
-        txHour = 13,
-        isOverseas = false,
-        deviceChanged = false,
-        fraudScore = BigDecimal("0.9000"),
-        fdsStatus = status,
-        isActualFraud = isActualFraud,
-        shapReasons = "[]",
-    )
+    ) = TestFixtures.transaction(customer, fraudScore = "0.9000", fdsStatus = status, isActualFraud = isActualFraud)
 }

@@ -1,7 +1,6 @@
 package com.safeflow.domain.customer.repository
 
-import com.safeflow.domain.customer.entity.Customer
-import com.safeflow.domain.customer.entity.CustomerGrade
+import com.safeflow.support.TestFixtures
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
@@ -35,15 +34,6 @@ class CustomerRepositoryTest(
         churnScore: String,
         falsePositiveVictim: Boolean = false,
     ) = customerRepository.saveAndFlush(
-        Customer(
-            name = "테스트",
-            accountNumber = accountNumber,
-            balance = BigDecimal("1000000.00"),
-            grade = CustomerGrade.GENERAL,
-            avgTxAmount = BigDecimal("50000.00"),
-            appLoginFreq = 10,
-            churnScore = BigDecimal(churnScore),
-            isFalsePositiveVictim = falsePositiveVictim,
-        ),
+        TestFixtures.customer(accountNumber = accountNumber, churnScore = churnScore, isFalsePositiveVictim = falsePositiveVictim),
     )
 }
