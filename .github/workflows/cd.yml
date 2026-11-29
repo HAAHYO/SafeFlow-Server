@@ -113,7 +113,10 @@ jobs:
           trap 'echo "측정 실패 — 마지막 응답:"; cat "$RUNNER_TEMP/resp" 2>/dev/null; echo; docker logs smoke 2>&1 | tail -80' ERR
           db() { mysql -h127.0.0.1 -P4000 -uroot fds_bank -N -e "$1"; }
           # 문장 종류별 누적 실행 수(예: Select 12)
-          stmts() { curl -sf http://127.0.0.1:10080/metrics | awk -F'[{}" ]+' '/^tidb_executor_statement_total\{/ { for (i = 2; i < NF; i++) if ($i == "type=") t = $(i + 1); c[t] += $NF } END { for (t in c) printf "%s %d\n", t, c[t] }' | sort; }
+          # 라벨 순서는 버전마다 다르다(예: {resource_group="default",type="Select"})
+          stmts() { curl -sf http://127.0.0.1:10080/metrics | awk -F'[{}" ]+' '/^tidb_executor_statement_total\{/ { t = "?"; for (i = 2; i < NF; i++) if ($i ~ /(^|,)type=$/) t = $(i + 1); c[t] += $NF } END { for (t in c) printf "%s %d\n", t, c[t] }' | sort; }
+          # 지표 이름이 바뀌어 0 만 나오는 것을 알아챌 수 있게 측정 전에 한 번 보여 준다
+          curl -sf http://127.0.0.1:10080/metrics | grep -m3 '^tidb_executor_statement_total' || echo "tidb_executor_statement_total 지표가 없습니다"
           measure() {
             local name=$1 before after elapsed
             shift
