@@ -62,6 +62,7 @@ jobs:
           # 첫 관리자 생성 경로도 운영과 같은 TiDB 위에서 돌린다. 비밀번호는 실행마다 새로 만들고 로그에서 가린다
           admin_pw="$(openssl rand -hex 16)"
           echo "::add-mask::$admin_pw"
+          started_at="$(date +%s)"
           docker run -d --name smoke --network host \
             --memory 512m --memory-swap 512m --cpus 0.1 \
             -e PORT=18081 \
@@ -87,7 +88,9 @@ jobs:
           if [ "$up" = true ] && curl -sf --max-time 60 -X POST http://127.0.0.1:18081/api/auth/login \
               -H 'Content-Type: application/json' \
               -d "{\"username\":\"smoke_admin\",\"password\":\"$admin_pw\"}" | grep -q '"accessToken"'; then
-            echo "SMOKE OK"
+            # 기동 시간 변화를 PR 마다 비교할 수 있게 남긴다
+            docker logs smoke 2>&1 | grep -m1 'Started SafeFlowApplication' || true
+            echo "SMOKE OK — 컨테이너 시작부터 첫 로그인까지 $(( $(date +%s) - started_at ))초"
             exit 0
           fi
           echo "SMOKE FAILED (health=$up) — 컨테이너 로그:"
