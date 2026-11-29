@@ -4,16 +4,14 @@ import com.safeflow.domain.careaction.entity.CareAction
 import com.safeflow.domain.careaction.entity.CareActionStatus
 import com.safeflow.domain.careaction.repository.CareActionRepository
 import com.safeflow.domain.careaction.repository.CareActionSendHistoryRepository
-import com.safeflow.domain.customer.entity.Customer
-import com.safeflow.domain.customer.entity.CustomerGrade
 import com.safeflow.domain.customer.repository.CustomerRepository
 import com.safeflow.domain.employee.entity.EmployeeRole
 import com.safeflow.domain.transaction.entity.FdsStatus
-import com.safeflow.domain.transaction.entity.Transaction
 import com.safeflow.domain.transaction.repository.TransactionRepository
 import com.safeflow.domain.transaction.service.TransactionService
 import com.safeflow.global.exception.CareActionAlreadySentException
 import com.safeflow.global.security.jwt.JwtTokenProvider
+import com.safeflow.support.TestFixtures
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -28,7 +26,6 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.patch
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
-import java.math.BigDecimal
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -141,27 +138,23 @@ class CareActionConcurrencyTest(
     private fun saveCareAction(accountNumber: String): CareAction {
         val customer =
             customerRepository.save(
-                Customer(
+                TestFixtures.customer(
                     name = "동시성",
                     accountNumber = accountNumber,
-                    balance = BigDecimal("1000000.00"),
-                    grade = CustomerGrade.GENERAL,
-                    avgTxAmount = BigDecimal("100000.00"),
-                    appLoginFreq = 10,
-                    churnScore = BigDecimal("0.5000"),
+                    avgTxAmount = "100000.00",
+                    churnScore = "0.5000",
                 ),
             )
         val transaction =
             transactionRepository.save(
-                Transaction(
-                    customer = customer,
-                    amount = BigDecimal("900000.00"),
+                TestFixtures.transaction(
+                    customer,
+                    amount = "900000.00",
                     txHour = 3,
                     isOverseas = true,
                     deviceChanged = true,
-                    fraudScore = BigDecimal("0.9000"),
+                    fraudScore = "0.9000",
                     fdsStatus = FdsStatus.BLOCKED,
-                    shapReasons = "[]",
                 ),
             )
         return careActionRepository.save(CareAction(transaction, "우대금리 파킹통장", "불편을 드려 죄송합니다."))

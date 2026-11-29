@@ -4,15 +4,14 @@ import com.safeflow.domain.careaction.entity.CareAction
 import com.safeflow.domain.careaction.entity.CareActionStatus
 import com.safeflow.domain.careaction.repository.CareActionRepository
 import com.safeflow.domain.careaction.service.CareRecommendation
-import com.safeflow.domain.customer.entity.Customer
 import com.safeflow.domain.customer.entity.CustomerGrade
 import com.safeflow.domain.customer.repository.CustomerRepository
 import com.safeflow.domain.employee.entity.EmployeeRole
 import com.safeflow.domain.transaction.controller.FixedClockTestConfig
 import com.safeflow.domain.transaction.entity.FdsStatus
-import com.safeflow.domain.transaction.entity.Transaction
 import com.safeflow.domain.transaction.repository.TransactionRepository
 import com.safeflow.global.security.jwt.JwtTokenProvider
+import com.safeflow.support.TestFixtures
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -27,7 +26,6 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.transaction.annotation.Transactional
-import java.math.BigDecimal
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -279,28 +277,25 @@ class CareActionControllerTest(
     private fun careAction(accountNumber: String): CareAction {
         val customer =
             customerRepository.save(
-                Customer(
+                TestFixtures.customer(
                     name = "김민수",
                     accountNumber = accountNumber,
-                    balance = BigDecimal("1000000.00"),
                     grade = CustomerGrade.VIP,
-                    avgTxAmount = BigDecimal("100000.00"),
-                    appLoginFreq = 10,
-                    churnScore = BigDecimal("0.7000"),
+                    avgTxAmount = "100000.00",
+                    churnScore = "0.7000",
                     isFalsePositiveVictim = true,
                 ),
             )
         val transaction =
             transactionRepository.save(
-                Transaction(
-                    customer = customer,
-                    amount = BigDecimal("900000.00"),
+                TestFixtures.transaction(
+                    customer,
+                    amount = "900000.00",
                     txHour = 3,
                     isOverseas = true,
                     deviceChanged = true,
-                    fraudScore = BigDecimal("0.9000"),
+                    fraudScore = "0.9000",
                     fdsStatus = FdsStatus.BLOCKED,
-                    shapReasons = "[]",
                 ),
             )
         return careActionRepository.saveAndFlush(CareAction(transaction, "우대금리 파킹통장", "불편을 드려 죄송합니다."))
