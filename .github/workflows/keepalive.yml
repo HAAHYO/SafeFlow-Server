@@ -27,5 +27,5 @@ jobs:
             echo "RENDER_URL 저장소 변수가 없어 건너뜁니다"
             exit 0
           fi
-          # 잠들어 있었다면 깨어나는 데 수 분 걸리므로 5분까지 기다린다
-          curl -sS --max-time 300 --retry 2 --retry-all-errors "${RENDER_URL%/}/actuator/health"
+          # 잠들어 있었다면 깨어나는 데 1~2분 걸린다. 두 번 시도해도 job 제한(6분) 안에 끝나고, UP 이 아니면(503 등) 실패로 표시한다
+          curl -fsS --max-time 150 --retry 1 --retry-all-errors "${RENDER_URL%/}/actuator/health"
