@@ -75,7 +75,7 @@ class TransactionService(
         churnService.recalculate(customer)
         val careAction =
             CareRecommendation.forDetection(result.status)?.let {
-                careActionRepository.save(CareAction(transaction, it.product, it.message))
+                careActionRepository.save(CareAction(transaction, it))
             }
         return SimulateTransactionResponse.from(transaction, reasons, careActionCreated = careAction != null)
     }
@@ -99,7 +99,7 @@ class TransactionService(
         val recommendation = CareRecommendation.forFalsePositive(customer)
         val careAction = careActionRepository.findIdByTransaction(transaction)?.let(careActionRepository::findByIdForUpdate)
         if (careAction == null) {
-            careActionRepository.save(CareAction(transaction, recommendation.product, recommendation.message))
+            careActionRepository.save(CareAction(transaction, recommendation))
         } else {
             careAction.replan(recommendation)
         }
