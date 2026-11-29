@@ -108,6 +108,7 @@ jobs:
           base=http://127.0.0.1:18081
           admin_pw="$(cat "$RUNNER_TEMP/admin_pw")"
           echo "::add-mask::$admin_pw"
+          trap 'echo "측정 실패 — 마지막 응답:"; cat "$RUNNER_TEMP/resp" 2>/dev/null; echo; docker logs smoke 2>&1 | tail -80' ERR
           db() { mysql -h127.0.0.1 -P4000 -uroot fds_bank -N -e "$1"; }
           # 문장 종류별 누적 실행 수(예: Select 12)
           stmts() { curl -sf http://127.0.0.1:10080/metrics | awk -F'[{}" ]+' '/^tidb_executor_statement_total\{/ { for (i = 2; i < NF; i++) if ($i == "type=") t = $(i + 1); c[t] += $NF } END { for (t in c) printf "%s %d\n", t, c[t] }' | sort; }
@@ -115,7 +116,7 @@ jobs:
             local name=$1 before after elapsed
             shift
             before="$(stmts)"
-            elapsed="$(curl -sf -o /dev/null -w '%{time_total}' --max-time 60 "$@")"
+            elapsed="$(curl -sS -o "$RUNNER_TEMP/resp" -w '%{time_total}' --fail-with-body --max-time 60 "$@")"
             after="$(stmts)"
             echo "MEASURE $name: ${elapsed}s, TiDB 문장 $(join -a2 -e0 -o 0,1.2,2.2 <(echo "$before") <(echo "$after") | awk '{ d = $3 - $2; if (d > 0) { s += d; printf "%s=%d ", $1, d } } END { printf "합계=%d", s }')"
           }
