@@ -9,6 +9,7 @@ import com.safeflow.domain.customer.repository.CustomerRepository
 import com.safeflow.domain.employee.entity.EmployeeRole
 import com.safeflow.domain.transaction.repository.TransactionRepository
 import com.safeflow.global.security.jwt.JwtTokenProvider
+import com.safeflow.support.TestFixtures
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -307,14 +308,13 @@ class TransactionControllerTest(
         churn: String = "0.1000",
     ): Customer =
         customerRepository.saveAndFlush(
-            Customer(
+            TestFixtures.customer(
                 name = name,
                 accountNumber = account,
-                balance = BigDecimal(balance),
+                balance = balance,
                 grade = grade,
-                avgTxAmount = BigDecimal("100000"),
-                appLoginFreq = 10,
-                churnScore = BigDecimal(churn),
+                avgTxAmount = "100000",
+                churnScore = churn,
             ),
         )
 

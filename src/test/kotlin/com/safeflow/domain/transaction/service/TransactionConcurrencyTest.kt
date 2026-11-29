@@ -11,6 +11,7 @@ import com.safeflow.domain.transaction.dto.request.SimulateTransactionRequest
 import com.safeflow.domain.transaction.repository.TransactionRepository
 import com.safeflow.global.exception.InsufficientBalanceException
 import com.safeflow.global.security.jwt.JwtTokenProvider
+import com.safeflow.support.TestFixtures
 import org.hibernate.Hibernate
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -58,14 +59,11 @@ class TransactionConcurrencyTest(
     fun `동시 결제 요청에도 잔액이 음수가 되거나 갱신이 유실되지 않는다`() {
         val customer =
             customerRepository.save(
-                Customer(
+                TestFixtures.customer(
                     name = "동시성",
                     accountNumber = "110-999-000001",
-                    balance = BigDecimal("500000"),
-                    grade = CustomerGrade.GENERAL,
-                    avgTxAmount = BigDecimal("100000"),
-                    appLoginFreq = 10,
-                    churnScore = BigDecimal("0.1000"),
+                    balance = "500000",
+                    avgTxAmount = "100000",
                 ),
             )
         val request =
@@ -139,14 +137,11 @@ class TransactionConcurrencyTest(
     fun `같은 고객의 동시 차단 거래 뒤 이탈 점수는 커밋된 차단 건수를 모두 반영한다`() {
         val customer =
             customerRepository.save(
-                Customer(
+                TestFixtures.customer(
                     name = "동시이탈",
                     accountNumber = "110-999-000003",
-                    balance = BigDecimal("1000"),
-                    grade = CustomerGrade.GENERAL,
-                    avgTxAmount = BigDecimal("100000"),
-                    appLoginFreq = 10,
-                    churnScore = BigDecimal("0.1000"),
+                    balance = "1000",
+                    avgTxAmount = "100000",
                 ),
             )
         val request =
@@ -217,14 +212,11 @@ class TransactionConcurrencyTest(
         balance: String,
     ): Customer =
         customerRepository.save(
-            Customer(
+            TestFixtures.customer(
                 name = "동시성",
                 accountNumber = accountNumber,
-                balance = BigDecimal(balance),
-                grade = CustomerGrade.GENERAL,
-                avgTxAmount = BigDecimal("100000"),
-                appLoginFreq = 10,
-                churnScore = BigDecimal("0.1000"),
+                balance = balance,
+                avgTxAmount = "100000",
             ),
         )
 }
