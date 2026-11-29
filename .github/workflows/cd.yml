@@ -108,6 +108,8 @@ jobs:
           base=http://127.0.0.1:18081
           admin_pw="$(cat "$RUNNER_TEMP/admin_pw")"
           echo "::add-mask::$admin_pw"
+          # 함수·명령 치환 안에서 실패해도 trap 이 돌게 한다
+          set -E
           trap 'echo "측정 실패 — 마지막 응답:"; cat "$RUNNER_TEMP/resp" 2>/dev/null; echo; docker logs smoke 2>&1 | tail -80' ERR
           db() { mysql -h127.0.0.1 -P4000 -uroot fds_bank -N -e "$1"; }
           # 문장 종류별 누적 실행 수(예: Select 12)
