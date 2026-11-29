@@ -90,6 +90,8 @@ jobs:
               -d "{\"username\":\"smoke_admin\",\"password\":\"$admin_pw\"}" | grep -q '"accessToken"'; then
             # 기동 시간 변화를 PR 마다 비교할 수 있게 남긴다
             docker logs smoke 2>&1 | grep -m1 'Started SafeFlowApplication' || true
+            # CDS 아카이브가 쓰이지 않으면 JVM 이 [cds] 경고를 남긴다
+            docker logs smoke 2>&1 | grep -i '\[cds' || true
             echo "SMOKE OK — 컨테이너 시작부터 첫 로그인까지 $(( $(date +%s) - started_at ))초"
             exit 0
           fi
