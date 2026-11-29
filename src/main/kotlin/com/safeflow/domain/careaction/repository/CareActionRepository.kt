@@ -3,6 +3,7 @@ package com.safeflow.domain.careaction.repository
 import com.safeflow.domain.careaction.entity.CareAction
 import com.safeflow.domain.careaction.entity.CareActionStatus
 import com.safeflow.domain.transaction.entity.Transaction
+import com.safeflow.global.entity.LockTimeouts
 import jakarta.persistence.LockModeType
 import jakarta.persistence.QueryHint
 import org.springframework.data.jpa.repository.JpaRepository
@@ -15,7 +16,7 @@ interface CareActionRepository : JpaRepository<CareAction, Long> {
     fun findAllWithCustomer(): List<CareAction>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @QueryHints(QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+    @QueryHints(QueryHint(name = LockTimeouts.HINT, value = LockTimeouts.MILLIS))
     @Query("select c from CareAction c where c.id = :id")
     fun findByIdForUpdate(id: Long): CareAction?
 

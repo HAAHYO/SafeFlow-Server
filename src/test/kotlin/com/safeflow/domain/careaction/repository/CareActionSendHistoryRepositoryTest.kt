@@ -3,18 +3,15 @@ package com.safeflow.domain.careaction.repository
 import com.safeflow.domain.careaction.entity.CareAction
 import com.safeflow.domain.careaction.entity.CareActionSendHistory
 import com.safeflow.domain.customer.entity.Customer
-import com.safeflow.domain.customer.entity.CustomerGrade
 import com.safeflow.domain.customer.repository.CustomerRepository
-import com.safeflow.domain.transaction.entity.FdsStatus
-import com.safeflow.domain.transaction.entity.Transaction
 import com.safeflow.domain.transaction.repository.TransactionRepository
+import com.safeflow.support.TestFixtures
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase
 import org.springframework.test.context.ActiveProfiles
-import java.math.BigDecimal
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
 
@@ -78,26 +75,7 @@ class CareActionSendHistoryRepositoryTest(
             ),
         )
 
-    private fun customer() =
-        Customer(
-            name = "테스트",
-            accountNumber = "110-000-000001",
-            balance = BigDecimal("1000000.00"),
-            grade = CustomerGrade.GENERAL,
-            avgTxAmount = BigDecimal("50000.00"),
-            appLoginFreq = 10,
-            churnScore = BigDecimal("0.1000"),
-        )
+    private fun customer() = TestFixtures.customer(accountNumber = "110-000-000001")
 
-    private fun transaction(customer: Customer) =
-        Transaction(
-            customer = customer,
-            amount = BigDecimal("100000.00"),
-            txHour = 13,
-            isOverseas = false,
-            deviceChanged = false,
-            fraudScore = BigDecimal("0.0500"),
-            fdsStatus = FdsStatus.NORMAL,
-            shapReasons = "[]",
-        )
+    private fun transaction(customer: Customer) = TestFixtures.transaction(customer)
 }

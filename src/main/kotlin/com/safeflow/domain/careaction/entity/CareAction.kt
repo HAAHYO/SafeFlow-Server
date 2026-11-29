@@ -39,6 +39,9 @@ class CareAction(
     @Column(length = 50)
     var sentBy: String? = null,
 ) : BaseTimeEntity() {
+    constructor(transaction: Transaction, recommendation: CareRecommendation) :
+        this(transaction, recommendation.product, recommendation.message)
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "customer_id", nullable = false, updatable = false)
     val customer: Customer = transaction.customer

@@ -1,6 +1,7 @@
 package com.safeflow.domain.customer.repository
 
 import com.safeflow.domain.customer.entity.Customer
+import com.safeflow.global.entity.LockTimeouts
 import jakarta.persistence.LockModeType
 import jakarta.persistence.QueryHint
 import org.springframework.data.jpa.repository.JpaRepository
@@ -19,7 +20,7 @@ interface CustomerRepository : JpaRepository<Customer, Long> {
     fun findHighRisk(churnThreshold: BigDecimal): List<Customer>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @QueryHints(QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+    @QueryHints(QueryHint(name = LockTimeouts.HINT, value = LockTimeouts.MILLIS))
     @Query("select c from Customer c where c.id = :id")
     fun findByIdForUpdate(id: Long): Customer?
 }

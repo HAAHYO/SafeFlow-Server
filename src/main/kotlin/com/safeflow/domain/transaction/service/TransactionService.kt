@@ -23,7 +23,6 @@ import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
-import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Clock
 import java.time.LocalDateTime
@@ -58,7 +57,7 @@ class TransactionService(
 
         if (result.status != FdsStatus.BLOCKED) customer.withdraw(amount)
 
-        val reasons = result.topReasons.map { ShapReasonResponse(it.feature, it.shap) }
+        val reasons = result.topReasons.map(ShapReasonResponse::from)
         val transaction =
             transactionRepository.save(
                 Transaction(
@@ -69,14 +68,14 @@ class TransactionService(
                     deviceChanged = request.deviceChanged,
                     fraudScore = result.fraudScore,
                     fdsStatus = result.status,
-                    shapReasons = jsonMapper.writeValueAsString(result.topReasons.map { StoredShapReason(it.feature, it.shap) }),
+                    shapReasons = jsonMapper.writeValueAsString(result.topReasons),
                     occurredAt = occurredAt,
                 ),
             )
         churnService.recalculate(customer)
         val careAction =
             CareRecommendation.forDetection(result.status)?.let {
-                careActionRepository.save(CareAction(transaction, it.product, it.message))
+                careActionRepository.save(CareAction(transaction, it))
             }
         return SimulateTransactionResponse.from(transaction, reasons, careActionCreated = careAction != null)
     }
@@ -100,7 +99,7 @@ class TransactionService(
         val recommendation = CareRecommendation.forFalsePositive(customer)
         val careAction = careActionRepository.findIdByTransaction(transaction)?.let(careActionRepository::findByIdForUpdate)
         if (careAction == null) {
-            careActionRepository.save(CareAction(transaction, recommendation.product, recommendation.message))
+            careActionRepository.save(CareAction(transaction, recommendation))
         } else {
             careAction.replan(recommendation)
         }
@@ -115,8 +114,8 @@ class TransactionService(
 
     private fun reasonsOf(transaction: Transaction): List<ShapReasonResponse> =
         jsonMapper
-            .readValue<List<StoredShapReason>>(transaction.shapReasons)
-            .map { ShapReasonResponse(it.feature, it.shap) }
+            .readValue<List<ShapReason>>(transaction.shapReasons)
+            .map(ShapReasonResponse::from)
 
     companion object {
         private const val MONEY_SCALE = 2
@@ -124,8 +123,3 @@ class TransactionService(
         private val MAX_OCCURRED_AT = OffsetDateTime.of(2100, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)
     }
 }
-
-internal data class StoredShapReason(
-    val feature: String,
-    val shap: BigDecimal,
-)

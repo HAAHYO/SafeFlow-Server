@@ -10,6 +10,11 @@ import com.safeflow.domain.employee.repository.EmployeeRepository
 import com.safeflow.domain.transaction.entity.FdsStatus
 import com.safeflow.domain.transaction.entity.Transaction
 import com.safeflow.domain.transaction.repository.TransactionRepository
+import com.safeflow.domain.transaction.service.RuleBasedFdsScoringEngine.Companion.AMOUNT_RATIO
+import com.safeflow.domain.transaction.service.RuleBasedFdsScoringEngine.Companion.DEVICE_CHANGED
+import com.safeflow.domain.transaction.service.RuleBasedFdsScoringEngine.Companion.IS_OVERSEAS
+import com.safeflow.domain.transaction.service.RuleBasedFdsScoringEngine.Companion.TX_HOUR
+import com.safeflow.domain.transaction.service.ShapReason
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.ApplicationArguments
@@ -18,6 +23,7 @@ import org.springframework.context.annotation.Profile
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.json.JsonMapper
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -29,6 +35,7 @@ class DataInitializer(
     private val transactionRepository: TransactionRepository,
     private val passwordEncoder: PasswordEncoder,
     private val churnService: ChurnService,
+    private val jsonMapper: JsonMapper,
     @Value("\${fds.seed.employee-password:}") private val seedPassword: String,
 ) : ApplicationRunner {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -91,7 +98,7 @@ class DataInitializer(
 
     private fun seedTransactions(c: List<Customer>): List<Transaction> =
         listOf(
-            tx(c[0], "2800000", 14, false, false, "0.0820", FdsStatus.NORMAL, false, shap("amount_ratio" to 0.031, "tx_hour" to 0.012)),
+            tx(c[0], "2800000", 14, false, false, "0.0820", FdsStatus.NORMAL, false, shap(AMOUNT_RATIO to 0.031, TX_HOUR to 0.012)),
             tx(
                 c[0],
                 "15000000",
@@ -101,7 +108,7 @@ class DataInitializer(
                 "0.9130",
                 FdsStatus.BLOCKED,
                 true,
-                shap("device_changed" to 0.352, "is_overseas" to 0.284, "amount_ratio" to 0.197, "tx_hour" to 0.081),
+                shap(DEVICE_CHANGED to 0.352, IS_OVERSEAS to 0.284, AMOUNT_RATIO to 0.197, TX_HOUR to 0.081),
             ),
             tx(
                 c[1],
@@ -112,10 +119,10 @@ class DataInitializer(
                 "0.8420",
                 FdsStatus.BLOCKED,
                 false,
-                shap("is_overseas" to 0.401, "tx_hour" to 0.219, "amount_ratio" to 0.122),
+                shap(IS_OVERSEAS to 0.401, TX_HOUR to 0.219, AMOUNT_RATIO to 0.122),
             ),
-            tx(c[1], "1980000", 21, true, false, "0.6150", FdsStatus.WARNING, false, shap("is_overseas" to 0.388, "tx_hour" to 0.104)),
-            tx(c[2], "900000", 10, false, false, "0.0510", FdsStatus.NORMAL, false, shap("amount_ratio" to 0.018)),
+            tx(c[1], "1980000", 21, true, false, "0.6150", FdsStatus.WARNING, false, shap(IS_OVERSEAS to 0.388, TX_HOUR to 0.104)),
+            tx(c[2], "900000", 10, false, false, "0.0510", FdsStatus.NORMAL, false, shap(AMOUNT_RATIO to 0.018)),
             tx(
                 c[2],
                 "3000000",
@@ -125,7 +132,7 @@ class DataInitializer(
                 "0.5830",
                 FdsStatus.WARNING,
                 null,
-                shap("device_changed" to 0.274, "tx_hour" to 0.188, "amount_ratio" to 0.096),
+                shap(DEVICE_CHANGED to 0.274, TX_HOUR to 0.188, AMOUNT_RATIO to 0.096),
             ),
             tx(
                 c[3],
@@ -136,10 +143,10 @@ class DataInitializer(
                 "0.8710",
                 FdsStatus.BLOCKED,
                 false,
-                shap("device_changed" to 0.362, "tx_hour" to 0.297, "amount_ratio" to 0.187),
+                shap(DEVICE_CHANGED to 0.362, TX_HOUR to 0.297, AMOUNT_RATIO to 0.187),
             ),
-            tx(c[4], "450000", 12, false, false, "0.0340", FdsStatus.NORMAL, false, shap("amount_ratio" to 0.011)),
-            tx(c[5], "150000", 19, false, false, "0.0280", FdsStatus.NORMAL, false, shap("amount_ratio" to 0.009)),
+            tx(c[4], "450000", 12, false, false, "0.0340", FdsStatus.NORMAL, false, shap(AMOUNT_RATIO to 0.011)),
+            tx(c[5], "150000", 19, false, false, "0.0280", FdsStatus.NORMAL, false, shap(AMOUNT_RATIO to 0.009)),
             tx(
                 c[6],
                 "4990000",
@@ -149,7 +156,7 @@ class DataInitializer(
                 "0.9560",
                 FdsStatus.BLOCKED,
                 true,
-                shap("amount_ratio" to 0.341, "device_changed" to 0.301, "is_overseas" to 0.227, "tx_hour" to 0.071),
+                shap(AMOUNT_RATIO to 0.341, DEVICE_CHANGED to 0.301, IS_OVERSEAS to 0.227, TX_HOUR to 0.071),
             ),
             tx(
                 c[7],
@@ -160,11 +167,11 @@ class DataInitializer(
                 "0.8050",
                 FdsStatus.BLOCKED,
                 false,
-                shap("amount_ratio" to 0.336, "device_changed" to 0.284, "tx_hour" to 0.125),
+                shap(AMOUNT_RATIO to 0.336, DEVICE_CHANGED to 0.284, TX_HOUR to 0.125),
             ),
-            tx(c[8], "38000", 8, false, false, "0.0150", FdsStatus.NORMAL, false, shap("tx_hour" to 0.006)),
-            tx(c[9], "6200000", 15, false, false, "0.1040", FdsStatus.NORMAL, false, shap("amount_ratio" to 0.052)),
-            tx(c[9], "9800000", 0, true, false, "0.5270", FdsStatus.WARNING, null, shap("is_overseas" to 0.297, "tx_hour" to 0.162)),
+            tx(c[8], "38000", 8, false, false, "0.0150", FdsStatus.NORMAL, false, shap(TX_HOUR to 0.006)),
+            tx(c[9], "6200000", 15, false, false, "0.1040", FdsStatus.NORMAL, false, shap(AMOUNT_RATIO to 0.052)),
+            tx(c[9], "9800000", 0, true, false, "0.5270", FdsStatus.WARNING, null, shap(IS_OVERSEAS to 0.297, TX_HOUR to 0.162)),
             tx(
                 c[5],
                 "2000000",
@@ -174,7 +181,7 @@ class DataInitializer(
                 "0.7420",
                 FdsStatus.WARNING,
                 null,
-                shap("amount_ratio" to 0.318, "device_changed" to 0.244, "tx_hour" to 0.143),
+                shap(AMOUNT_RATIO to 0.318, DEVICE_CHANGED to 0.244, TX_HOUR to 0.143),
             ),
         )
 
@@ -224,7 +231,5 @@ class DataInitializer(
     )
 
     private fun shap(vararg contributions: Pair<String, Double>): String =
-        contributions.joinToString(prefix = "[", postfix = "]") { (feature, value) ->
-            """{"feature":"$feature","shap":$value}"""
-        }
+        jsonMapper.writeValueAsString(contributions.map { (feature, value) -> ShapReason(feature, BigDecimal.valueOf(value)) })
 }

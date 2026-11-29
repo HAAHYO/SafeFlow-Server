@@ -3,13 +3,12 @@ package com.safeflow.domain.crm.controller
 import com.safeflow.domain.careaction.entity.CareAction
 import com.safeflow.domain.careaction.repository.CareActionRepository
 import com.safeflow.domain.customer.entity.Customer
-import com.safeflow.domain.customer.entity.CustomerGrade
 import com.safeflow.domain.customer.repository.CustomerRepository
 import com.safeflow.domain.employee.entity.EmployeeRole
 import com.safeflow.domain.transaction.entity.FdsStatus
-import com.safeflow.domain.transaction.entity.Transaction
 import com.safeflow.domain.transaction.repository.TransactionRepository
 import com.safeflow.global.security.jwt.JwtTokenProvider
+import com.safeflow.support.TestFixtures
 import org.hamcrest.Matchers.contains
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -148,14 +147,11 @@ class CrmControllerTest(
         churnScore: String,
         falsePositiveVictim: Boolean = false,
     ) = customerRepository.save(
-        Customer(
+        TestFixtures.customer(
             name = name,
             accountNumber = accountNumber,
-            balance = BigDecimal("1000000.00"),
-            grade = CustomerGrade.GENERAL,
-            avgTxAmount = BigDecimal("100000.00"),
-            appLoginFreq = 10,
-            churnScore = BigDecimal(churnScore),
+            avgTxAmount = "100000.00",
+            churnScore = churnScore,
             isFalsePositiveVictim = falsePositiveVictim,
         ),
     )
@@ -165,16 +161,15 @@ class CrmControllerTest(
         status: FdsStatus,
         isActualFraud: Boolean? = null,
     ) = transactionRepository.save(
-        Transaction(
-            customer = customer,
-            amount = BigDecimal("3000000.00"),
+        TestFixtures.transaction(
+            customer,
+            amount = "3000000.00",
             txHour = 3,
             isOverseas = true,
             deviceChanged = true,
-            fraudScore = BigDecimal("0.9000"),
+            fraudScore = "0.9000",
             fdsStatus = status,
             isActualFraud = isActualFraud,
-            shapReasons = "[]",
         ),
     )
 }
