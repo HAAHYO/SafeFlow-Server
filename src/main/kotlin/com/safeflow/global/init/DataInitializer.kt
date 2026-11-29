@@ -14,6 +14,7 @@ import com.safeflow.domain.transaction.service.RuleBasedFdsScoringEngine.Compani
 import com.safeflow.domain.transaction.service.RuleBasedFdsScoringEngine.Companion.DEVICE_CHANGED
 import com.safeflow.domain.transaction.service.RuleBasedFdsScoringEngine.Companion.IS_OVERSEAS
 import com.safeflow.domain.transaction.service.RuleBasedFdsScoringEngine.Companion.TX_HOUR
+import com.safeflow.domain.transaction.service.ShapReason
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.ApplicationArguments
@@ -22,6 +23,7 @@ import org.springframework.context.annotation.Profile
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.json.JsonMapper
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -33,6 +35,7 @@ class DataInitializer(
     private val transactionRepository: TransactionRepository,
     private val passwordEncoder: PasswordEncoder,
     private val churnService: ChurnService,
+    private val jsonMapper: JsonMapper,
     @Value("\${fds.seed.employee-password:}") private val seedPassword: String,
 ) : ApplicationRunner {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -228,7 +231,5 @@ class DataInitializer(
     )
 
     private fun shap(vararg contributions: Pair<String, Double>): String =
-        contributions.joinToString(prefix = "[", postfix = "]") { (feature, value) ->
-            """{"feature":"$feature","shap":$value}"""
-        }
+        jsonMapper.writeValueAsString(contributions.map { (feature, value) -> ShapReason(feature, BigDecimal.valueOf(value)) })
 }
