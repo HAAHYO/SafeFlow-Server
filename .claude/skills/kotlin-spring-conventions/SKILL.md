@@ -87,6 +87,7 @@ class TransactionNotFoundException : SafeFlowException(ErrorCode.TRANSACTION_NOT
 - 서비스: 스프링 컨텍스트 없이 순수 단위 테스트. 
 - 테스트 이름은 백틱 한국어 문장: `` fun `존재하지 않는 도토리를 조회하면 404를 반환한다`() ``
 - `@SpringBootTest` 는 와이어링 확인용 최소한으로. 느리다.
+- 테스트의 `Customer`/`Transaction` 은 `com.safeflow.support.TestFixtures` 로 만든다. 단언에 쓰는 값은 기본값과 같아도 호출부에 명시한다.
 - 테스트를 지우거나 `@Disabled` 로 통과시키지 않는다(CLAUDE.md).
 
 ## 설정
@@ -103,7 +104,7 @@ class TransactionNotFoundException : SafeFlowException(ErrorCode.TRANSACTION_NOT
   - DB 에는 허용 값 CHECK 제약이 있다. **Enum 상수를 추가하면 같은 PR 에 CHECK 를 바꾸는 Flyway 마이그레이션을 넣는다.**
 - 엔티티를 컨트롤러 응답으로 반환하지 않는다(위 레이어 역할). `open-in-view` 는 꺼져 있으므로 지연 로딩은 서비스의 트랜잭션 안에서 끝낸다.
 - 테스트: 매핑은 `@DataJpaTest`(`org.springframework.boot.data.jpa.test.autoconfigure`) + `@AutoConfigureTestDatabase(replace = NONE)` + `@ActiveProfiles("test")` — 임의 내장 DB 가 아니라 test 프로필의 H2 MySQL 모드로 검증한다.
-- 잔액·점수처럼 동시 요청이 같은 행을 바꾸는 로직은 `findByIdForUpdate`(`PESSIMISTIC_WRITE` + `lock.timeout`)로 읽고, 동시성 테스트(커밋되는 실제 트랜잭션, 스레드 풀)로 증명한다. 락 대기 초과는 409 `LOCK_CONFLICT`.
+- 잔액·점수처럼 동시 요청이 같은 행을 바꾸는 로직은 `findByIdForUpdate`(`PESSIMISTIC_WRITE` + `lock.timeout` 힌트 — 값은 `LockTimeouts.HINT`/`MILLIS`, 문자열을 다시 쓰지 않는다)로 읽고, 동시성 테스트(커밋되는 실제 트랜잭션, 스레드 풀)로 증명한다. 락 대기 초과는 409 `LOCK_CONFLICT`.
 - 금액은 `setScale(2)`, 점수는 `setScale(4)` 로 정규화해서 저장·응답한다.
 - 시각은 `LocalDateTime`(Asia/Seoul 기준)으로 다룬다. `hibernate.jdbc.time_zone` 이 Asia/Seoul 이라 JVM 기본 시간대도 Asia/Seoul 이어야 DB 에 변환 없이 저장된다 — 앱은 `main()`, 테스트는 Gradle `user.timezone` 이 고정한다. 새 실행 진입점을 만들면 같은 설정을 넣는다. 현재 시각은 `LocalDateTime.now(clock)` 으로 만든다.
 - 이탈 점수(`churnScore`)와 근거(`churnReasons`)는 `ChurnService.recalculate` 로만 바꾼다 — 고객 락을 잡은 트랜잭션 안(`MANDATORY`). 점수를 직접 더하거나 덮어쓰지 않는다. 고객 이탈 피처에 영향을 주는 변경(거래 저장, 오탐 판정, 활동 지표 갱신)을 추가하면 같은 트랜잭션에서 다시 계산한다. 모델은 `ChurnScoringEngine`(기본 `LogisticChurnScoringEngine`)이고, 근거는 정확한 Shapley 값(확률 단위) 상위 3개다.
