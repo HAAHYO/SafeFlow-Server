@@ -30,5 +30,5 @@ RUN java -XX:ArchiveClassesAtExit=/app/app.jsa -Xmx307m -XX:+UseSerialGC -Dsprin
 USER app
 EXPOSE 8080
 # Render free 인스턴스(512 MB, 0.1 CPU)에 맞춘다: 힙을 컨테이너 메모리의 60% 로, GC 스레드를 하나로.
-# 아카이브가 맞지 않으면 JVM 은 경고만 남기고 CDS 없이 뜬다
+# 아카이브가 맞지 않으면 JVM 은 기본 로그 설정에선 아무 표시 없이 CDS 없이 뜬다(CD 스모크는 -Xshare:on 으로 이를 실패로 잡는다)
 ENTRYPOINT ["java", "-XX:SharedArchiveFile=/app/app.jsa", "-XX:MaxRAMPercentage=60", "-XX:+UseSerialGC", "-jar", "/app/app.jar"]
