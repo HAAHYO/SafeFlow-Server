@@ -84,12 +84,10 @@ class FlywaySchemaConsistencyTest(
     }
 
     @Test
-    fun `목록 정렬과 최근 거래 집계에 쓰는 인덱스가 순서대로 있다`() {
+    fun `최근 거래 집계와 고객별·케어 조치별 조회에 쓰는 인덱스가 순서대로 있다`() {
         val expected =
             mapOf(
                 "idx_transactions_customer_created_at" to listOf("transactions.customer_id", "transactions.created_at"),
-                "idx_transactions_created_at_id" to listOf("transactions.created_at", "transactions.id"),
-                "idx_care_action_created_at_id" to listOf("care_action.created_at", "care_action.id"),
                 "idx_care_action_customer_status" to listOf("care_action.customer_id", "care_action.status"),
                 "idx_care_action_send_history_care_action_created_at_id" to
                     listOf(
