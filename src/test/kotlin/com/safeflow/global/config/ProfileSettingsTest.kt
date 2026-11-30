@@ -3,6 +3,7 @@ package com.safeflow.global.config
 import com.safeflow.domain.employee.repository.EmployeeRepository
 import com.safeflow.global.init.AdminBootstrap
 import com.safeflow.global.init.DataInitializer
+import com.zaxxer.hikari.HikariDataSource
 import jakarta.persistence.EntityManagerFactory
 import org.hibernate.engine.spi.SessionFactoryImplementor
 import org.junit.jupiter.api.Test
@@ -31,12 +32,31 @@ class ProdWithLocalProfileTest(
     @Autowired private val employeeRepository: EmployeeRepository,
     @Autowired private val mockMvc: MockMvc,
     @Autowired private val entityManagerFactory: EntityManagerFactory,
+    @Autowired private val dataSource: HikariDataSource,
 ) {
     @Test
     fun `prod 는 TiDB 방언을 쓴다`() {
         val dialect = entityManagerFactory.unwrap(SessionFactoryImplementor::class.java).jdbcServices.dialect
 
         assertEquals("org.hibernate.community.dialect.TiDBDialect", dialect.javaClass.name)
+    }
+
+    @Test
+    fun `prod 는 세션 상태 문장을 줄이고 서버 준비 문장을 캐시하는 드라이버 설정을 쓴다`() {
+        val properties = dataSource.dataSourceProperties
+
+        assertEquals(
+            mapOf(
+                "useLocalSessionState" to "true",
+                "readOnlyPropagatesToServer" to "false",
+                "cacheServerConfiguration" to "true",
+                "useServerPrepStmts" to "true",
+                "cachePrepStmts" to "true",
+                "prepStmtCacheSize" to "250",
+                "prepStmtCacheSqlLimit" to "2048",
+            ),
+            properties.stringPropertyNames().associateWith { properties.getProperty(it) },
+        )
     }
 
     @Test
