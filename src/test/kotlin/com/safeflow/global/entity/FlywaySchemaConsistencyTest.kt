@@ -83,6 +83,25 @@ class FlywaySchemaConsistencyTest(
         }
     }
 
+    @Test
+    fun `최근 거래 집계와 고객별·케어 조치별 조회에 쓰는 인덱스가 순서대로 있다`() {
+        val expected =
+            mapOf(
+                "idx_transactions_customer_created_at" to listOf("transactions.customer_id", "transactions.created_at"),
+                "idx_care_action_customer_status" to listOf("care_action.customer_id", "care_action.status"),
+                "idx_care_action_send_history_care_action_created_at_id" to
+                    listOf(
+                        "care_action_send_history.care_action_id",
+                        "care_action_send_history.created_at",
+                        "care_action_send_history.id",
+                    ),
+            )
+
+        expected.forEach { (index, columns) ->
+            assertEquals(columns, indexColumns(index), index)
+        }
+    }
+
     private fun withMetadata(block: (Metadata) -> Unit) {
         val registry =
             StandardServiceRegistryBuilder()
@@ -141,6 +160,15 @@ class FlywaySchemaConsistencyTest(
                     "and tc.constraint_schema = cc.constraint_schema " +
                     "where lower(tc.table_schema) = 'public' and lower(tc.table_name) = :table",
             ).setParameter("table", table)
+            .resultList
+            .map { it.toString() }
+
+    private fun indexColumns(index: String): List<String> =
+        em
+            .createNativeQuery(
+                "select lower(table_name) || '.' || lower(column_name) from information_schema.index_columns " +
+                    "where lower(table_schema) = 'public' and lower(index_name) = :index order by ordinal_position",
+            ).setParameter("index", index)
             .resultList
             .map { it.toString() }
 
