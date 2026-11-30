@@ -119,12 +119,18 @@ jobs:
           curl -sf http://127.0.0.1:10080/metrics > "$RUNNER_TEMP/metrics"
           grep -m3 '^tidb_executor_statement_total' "$RUNNER_TEMP/metrics" || echo "tidb_executor_statement_total 지표가 없습니다"
           measure() {
-            local name=$1 before after elapsed
+            local name=$1 before after elapsed delta
             shift
             before="$(stmts)"
             elapsed="$(curl -sS -o "$RUNNER_TEMP/resp" -w '%{time_total}' --fail-with-body --max-time 60 "$@")"
             after="$(stmts)"
-            echo "MEASURE $name: ${elapsed}s, TiDB 문장 $(join -a2 -e0 -o 0,1.2,2.2 <(echo "$before") <(echo "$after") | awk '{ d = $3 - $2; if (d > 0) { s += d; printf "%s=%d ", $1, d } } END { printf "합계=%d", s }')"
+            delta="$(join -a2 -e0 -o 0,1.2,2.2 <(echo "$before") <(echo "$after") | awk '{ d = $3 - $2; if (d > 0) { s += d; printf "%s=%d ", $1, d } } END { printf "합계=%d", s }')"
+            echo "MEASURE $name: ${elapsed}s, TiDB 문장 $delta"
+            # 측정하는 API 는 모두 DB 를 읽거나 쓰므로 0 이면 집계가 깨진 것이다
+            if [[ $delta == *"합계=0" ]]; then
+              echo "TiDB 문장 수를 세지 못했습니다(합계=0)"
+              return 1
+            fi
           }
           db "INSERT INTO customer (created_at, updated_at, account_number, app_login_freq, avg_tx_amount, balance, churn_score, grade, is_false_positive_victim, name) VALUES (NOW(6), NOW(6), '110-900-000001', 10, 100000.00, 100000000.00, 0.1000, 'GENERAL', 0, 'measure')"
           customer_id="$(db "SELECT id FROM customer WHERE account_number = '110-900-000001'")"
