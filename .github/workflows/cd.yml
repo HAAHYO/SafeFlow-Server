@@ -63,6 +63,8 @@ jobs:
           # 첫 관리자 생성 경로도 운영과 같은 TiDB 위에서 돌린다. 비밀번호는 실행마다 새로 만들고 로그에서 가린다
           admin_pw="$(openssl rand -hex 16)"
           echo "::add-mask::$admin_pw"
+          # 다음 측정 단계가 같은 관리자로 로그인한다(마스킹된 값은 step output 으로 넘어가지 않아 파일로 넘긴다)
+          printf '%s' "$admin_pw" > "$RUNNER_TEMP/admin_pw"
           started_at="$(date +%s)"
           docker run -d --name smoke --network host \
             --memory 512m --memory-swap 512m --cpus 0.1 \
@@ -98,3 +100,47 @@ jobs:
           echo "SMOKE FAILED (health=$up) — 컨테이너 로그:"
           docker logs smoke
           exit 1
+
+      # 같은 0.1 CPU 에서 쓰기·목록 API 의 응답 시간과 요청 하나가 TiDB 에 보낸 문장 수를 남긴다(성능 변화 비교용).
+      # 시뮬레이션은 운영과 같은 TiDB 위에서 비관적 락·이탈 재계산·케어 조치 생성까지 거치므로 2xx 가 아니면 실패다
+      - name: Measure API on TiDB
+        run: |
+          base=http://127.0.0.1:18081
+          admin_pw="$(cat "$RUNNER_TEMP/admin_pw")"
+          echo "::add-mask::$admin_pw"
+          # 함수·명령 치환 안에서 실패해도 trap 이 돌게 하고, 파이프 앞쪽(curl)의 실패도 실패로 본다
+          set -Eo pipefail
+          trap 'echo "측정 실패 — 마지막 응답:"; cat "$RUNNER_TEMP/resp" 2>/dev/null; echo; docker logs smoke 2>&1 | tail -80' ERR
+          db() { mysql -h127.0.0.1 -P4000 -uroot fds_bank -N -e "$1"; }
+          # 문장 종류별 누적 실행 수(예: Select 12)
+          # 라벨 순서는 버전마다 다르다(예: {resource_group="default",type="Select"})
+          stmts() { curl -sf http://127.0.0.1:10080/metrics | awk -F'[{}" ]+' '/^tidb_executor_statement_total\{/ { t = "?"; for (i = 2; i < NF; i++) if ($i ~ /(^|,)type=$/) t = $(i + 1); c[t] += $NF } END { for (t in c) printf "%s %d\n", t, c[t] }' | sort; }
+          # 지표 이름이 바뀌어 0 만 나오는 것을 알아챌 수 있게 측정 전에 한 번 보여 준다
+          curl -sf http://127.0.0.1:10080/metrics > "$RUNNER_TEMP/metrics"
+          grep -m3 '^tidb_executor_statement_total' "$RUNNER_TEMP/metrics" || echo "tidb_executor_statement_total 지표가 없습니다"
+          measure() {
+            local name=$1 before after elapsed delta
+            shift
+            before="$(stmts)"
+            elapsed="$(curl -sS -o "$RUNNER_TEMP/resp" -w '%{time_total}' --fail-with-body --max-time 60 "$@")"
+            after="$(stmts)"
+            delta="$(join -a2 -e0 -o 0,1.2,2.2 <(echo "$before") <(echo "$after") | awk '{ d = $3 - $2; if (d > 0) { s += d; printf "%s=%d ", $1, d } } END { printf "합계=%d", s }')"
+            echo "MEASURE $name: ${elapsed}s, TiDB 문장 $delta"
+            # 측정하는 API 는 모두 DB 를 읽거나 쓰므로 0 이면 집계가 깨진 것이다
+            if [[ $delta == *"합계=0" ]]; then
+              echo "TiDB 문장 수를 세지 못했습니다(합계=0)"
+              return 1
+            fi
+          }
+          db "INSERT INTO customer (created_at, updated_at, account_number, app_login_freq, avg_tx_amount, balance, churn_score, grade, is_false_positive_victim, name) VALUES (NOW(6), NOW(6), '110-900-000001', 10, 100000.00, 100000000.00, 0.1000, 'GENERAL', 0, 'measure')"
+          customer_id="$(db "SELECT id FROM customer WHERE account_number = '110-900-000001'")"
+          token="$(curl -sf --max-time 60 -X POST "$base/api/auth/login" -H 'Content-Type: application/json' \
+            -d "{\"username\":\"smoke_admin\",\"password\":\"$admin_pw\"}" | jq -er .accessToken)"
+          body="{\"customerId\":$customer_id,\"amount\":900000,\"isOverseas\":true,\"deviceChanged\":true}"
+          # 처음 몇 번은 JIT 전이라 느리므로 같은 요청을 여러 번 재고 모두 남긴다
+          for i in 1 2 3; do
+            measure "simulate#$i" -X POST "$base/api/transactions/simulate" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "$body"
+          done
+          for i in 1 2 3; do
+            measure "transactions#$i" "$base/api/transactions" -H "Authorization: Bearer $token"
+          done

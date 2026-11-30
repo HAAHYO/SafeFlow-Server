@@ -3,6 +3,8 @@ package com.safeflow.global.config
 import com.safeflow.domain.employee.repository.EmployeeRepository
 import com.safeflow.global.init.AdminBootstrap
 import com.safeflow.global.init.DataInitializer
+import jakarta.persistence.EntityManagerFactory
+import org.hibernate.engine.spi.SessionFactoryImplementor
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -28,7 +30,15 @@ class ProdWithLocalProfileTest(
     @Autowired private val context: ApplicationContext,
     @Autowired private val employeeRepository: EmployeeRepository,
     @Autowired private val mockMvc: MockMvc,
+    @Autowired private val entityManagerFactory: EntityManagerFactory,
 ) {
+    @Test
+    fun `prod 는 TiDB 방언을 쓴다`() {
+        val dialect = entityManagerFactory.unwrap(SessionFactoryImplementor::class.java).jdbcServices.dialect
+
+        assertEquals("org.hibernate.community.dialect.TiDBDialect", dialect.javaClass.name)
+    }
+
     @Test
     fun `prod 와 local 이 함께 켜져도 시딩과 SQL 로그, Swagger 는 꺼진다`() {
         assertTrue(context.getBeanNamesForType(DataInitializer::class.java).isEmpty())
