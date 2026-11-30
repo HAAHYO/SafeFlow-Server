@@ -23,7 +23,6 @@ RUN java -XX:ArchiveClassesAtExit=/app/app.jsa -Xmx307m -XX:+UseSerialGC -Dsprin
       --spring.flyway.enabled=false \
       --spring.jpa.hibernate.ddl-auto=none \
       --spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false \
-      --spring.jpa.database-platform=org.hibernate.dialect.MySQLDialect \
       --fds.jwt.secret="$(head -c 32 /dev/urandom | base64)" \
       --logging.level.root=warn \
     && test -s /app/app.jsa
