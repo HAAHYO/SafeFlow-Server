@@ -33,7 +33,7 @@ class ProdWithLocalProfileTest(
     @Autowired private val entityManagerFactory: EntityManagerFactory,
 ) {
     @Test
-    fun `prod 는 비관적 락에 테이블 별칭을 붙이지 않는 TiDB 방언을 쓴다`() {
+    fun `prod 는 TiDB 방언을 쓴다`() {
         val dialect = entityManagerFactory.unwrap(SessionFactoryImplementor::class.java).jdbcServices.dialect
 
         assertEquals("org.hibernate.community.dialect.TiDBDialect", dialect.javaClass.name)
